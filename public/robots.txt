@@ -1,4 +1,5 @@
 User-agent: *
 Allow: /
+Disallow: /360test
 
 Sitemap: https://www.volumeslab.com/sitemap.xml
