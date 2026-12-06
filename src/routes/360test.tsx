@@ -46,6 +46,19 @@ function mondayOfWeek(offsetWeeks: number): Date {
   return day;
 }
 
+function firstBookableWeek(): number {
+  // Open on the first week that still has a slot in the future.
+  const now = Date.now();
+  for (let week = 0; week <= 3; week++) {
+    for (const day of bookableDays(week)) {
+      for (const hour of SLOT_HOURS[day.getDay()] ?? []) {
+        if (slotDate(day, hour).getTime() > now) return week;
+      }
+    }
+  }
+  return 0;
+}
+
 function bookableDays(weekOffset: number): Date[] {
   const monday = mondayOfWeek(weekOffset);
   const tuesday = new Date(monday);
@@ -66,7 +79,7 @@ function formatHour(hour: number): string {
 }
 
 function BookingTestPage() {
-  const [weekOffset, setWeekOffset] = useState(0);
+  const [weekOffset, setWeekOffset] = useState(firstBookableWeek);
   const [selected, setSelected] = useState<Slot | null>(null);
   const days = useMemo(() => bookableDays(weekOffset), [weekOffset]);
   const now = new Date();
