@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as SlugRouteImport } from './routes/$slug'
+import { Route as R360testRouteImport } from './routes/360test'
 import { Route as BlogRouteImport } from './routes/blog'
 import { Route as BookRouteImport } from './routes/book'
 import { Route as CartRouteImport } from './routes/cart'
@@ -42,6 +43,11 @@ const IndexRoute = IndexRouteImport.update({
 const SlugRoute = SlugRouteImport.update({
   id: '/$slug',
   path: '/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const R360testRoute = R360testRouteImport.update({
+  id: '/360test',
+  path: '/360test',
   getParentRoute: () => rootRouteImport,
 } as any)
 const BlogRoute = BlogRouteImport.update({
@@ -158,6 +164,7 @@ const TrainingSlugRoute = TrainingSlugRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/$slug': typeof SlugRoute
+  '/360test': typeof R360testRoute
   '/blog': typeof BlogRouteWithChildren
   '/book': typeof BookRoute
   '/cart': typeof CartRoute
@@ -184,6 +191,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/$slug': typeof SlugRoute
+  '/360test': typeof R360testRoute
   '/blog': typeof BlogRouteWithChildren
   '/book': typeof BookRoute
   '/cart': typeof CartRoute
@@ -211,6 +219,7 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/$slug': typeof SlugRoute
+  '/360test': typeof R360testRoute
   '/blog': typeof BlogRouteWithChildren
   '/book': typeof BookRoute
   '/cart': typeof CartRoute
@@ -239,6 +248,7 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/$slug'
+    | '/360test'
     | '/blog'
     | '/book'
     | '/cart'
@@ -265,6 +275,7 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/$slug'
+    | '/360test'
     | '/blog'
     | '/book'
     | '/cart'
@@ -291,6 +302,7 @@ export interface FileRouteTypes {
     | '__root__'
     | '/'
     | '/$slug'
+    | '/360test'
     | '/blog'
     | '/book'
     | '/cart'
@@ -318,6 +330,7 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   SlugRoute: typeof SlugRoute
+  R360testRoute: typeof R360testRoute
   BlogRoute: typeof BlogRouteWithChildren
   BookRoute: typeof BookRoute
   CartRoute: typeof CartRoute
@@ -355,6 +368,13 @@ declare module '@tanstack/react-router' {
       path: '/$slug'
       fullPath: '/$slug'
       preLoaderRoute: typeof SlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/360test': {
+      id: '/360test'
+      path: '/360test'
+      fullPath: '/360test'
+      preLoaderRoute: typeof R360testRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/blog': {
@@ -527,6 +547,7 @@ const BlogRouteWithChildren = BlogRoute._addFileChildren(BlogRouteChildren)
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   SlugRoute: SlugRoute,
+  R360testRoute: R360testRoute,
   BlogRoute: BlogRouteWithChildren,
   BookRoute: BookRoute,
   CartRoute: CartRoute,
