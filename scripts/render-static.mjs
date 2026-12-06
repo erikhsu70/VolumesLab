@@ -35,7 +35,7 @@ try {
   if (!queued.has('/')) throw new Error('Sitemap is empty');
   const required = new Set(queued);
   // Include enabled noindex pages as well as the sitemap's indexable pages.
-  for (const path of ['/about', '/about/lab', '/about/location', '/about/team', '/contact', '/faq', '/blog', '/legal']) queued.add(path);
+  for (const path of ['/about', '/about/lab', '/about/location', '/about/team', '/contact', '/faq', '/blog', '/legal', '/360test']) queued.add(path);
   const completed = new Set();
   const redirects = new Map();
   for (const path of queued) {
