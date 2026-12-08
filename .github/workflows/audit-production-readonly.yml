@@ -103,5 +103,46 @@ jobs:
                   summary["docs"]=[dict(name=p.get("name"),slug=p.get("slug"),live=p.get("live"),section=p.get("section"),price=p.get("price"),paymentURL=bool(p.get("momenceUrl"))) for p in data.get("docs",[])][:100]
               except Exception as e: summary["error"]=str(e)[:120]
               print("CMS "+json.dumps(summary,ensure_ascii=False),flush=True)
+          import re
+          PROBES=[
+           "https://www.volumeslab.com/",
+           "https://cms.volumeslab.com/api/globals/home-page",
+           "https://cms-preview.volumeslab.com/",
+           "https://cms-preview.volumeslab.com/api/tests/31?depth=0",
+           "https://cms-preview.volumeslab.com/api/tests?limit=100&depth=0",
+           "https://classy-blueviolet-woodcock-85.hostingersite.com/",
+           "https://classy-blueviolet-woodcock-85.hostingersite.com/skin-scanner",
+           "https://clean-forestgreen-mallard-10.hostingersite.com/api/tests/31?depth=0",
+           "https://volumes-lab.vercel.app/",
+           "https://volumes-cms.vercel.app/"
+          ]
+          def probe(url):
+              try:
+                  req=urllib.request.Request(url,headers={"User-Agent":"Mozilla/5.0 (read-only VolumesITAudit/1.0)","Accept":"text/html,application/json"})
+                  with urllib.request.urlopen(req,timeout=12) as res:
+                      status=res.status; final=res.url; head=dict(res.headers); body=res.read(400000).decode("utf-8","replace")
+              except urllib.error.HTTPError as e:
+                  status=e.code; final=e.url; head=dict(e.headers); body=e.read(100000).decode("utf-8","replace")
+              except Exception as e:
+                  return {"url":url,"error":str(e)[:150]}
+              out={"url":url,"status":status,"final":final,"server":head.get("Server") or head.get("server"),"xpoweredby":head.get("X-Powered-By"),"robots":head.get("X-Robots-Tag"),"type":head.get("Content-Type","")}
+              if "json" in out["type"]:
+                  try:
+                      j=json.loads(body)
+                      if "/api/tests/31" in url:
+                          out.update(name=j.get("name"),slug=j.get("slug"),live=j.get("live"),section=j.get("section"),hasBookingUrl=bool(j.get("momenceUrl")),checkoutMatches=j.get("momenceUrl")=="https://checkout.revolut.com/pay/3eddac4b-b2e9-452d-887a-32705cc4fc6a")
+                      elif "/api/tests?" in url:
+                          out["products"]=[{"name":p.get("name"),"slug":p.get("slug"),"live":p.get("live")} for p in j.get("docs",[])][:25]
+                  except: pass
+              elif "text/html" in out["type"]:
+                  title=re.search("<title[^>]*>(.*?)</title>",body,re.I|re.S)
+                  out["title"]=re.sub(r"\s+"," ",title.group(1)).strip() if title else ""
+                  out["containsPay"]=bool(re.search(r">\s*Pay\s*<",body))
+                  out["containsAvailableSoon"]="Available soon" in body
+              return out
+          with concurrent.futures.ThreadPoolExecutor(max_workers=8) as pool:
+              probes=list(pool.map(probe,PROBES))
+          for x in probes:
+              print("PROBE "+json.dumps(x,ensure_ascii=False),flush=True)
           print("AUDIT_END",flush=True)
           PY
