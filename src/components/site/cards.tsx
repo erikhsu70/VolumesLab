@@ -13,6 +13,7 @@ import { productReachable, productsInSection } from "@/lib/sections";
 import { homePage, type SectionKey } from "@/data/pages";
 import { track } from "@/lib/analytics";
 import { cn } from "@/lib/utils";
+import { previewSkinScannerPaymentHref, trackBooking } from "@/lib/booking";
 
 /* ---------------- Internal CTAs (navigation inside the CMS) ---------------- */
 
@@ -83,6 +84,8 @@ export function SecondaryLink({
  * "open in new tab" behave normally; analytics fire alongside.
  */
 export function BookCta({
+  product,
+  sourcePage,
   className = "",
 }: {
   product: Product;
@@ -90,6 +93,23 @@ export function BookCta({
   className?: string;
   label?: string;
 }) {
+  const paymentHref = previewSkinScannerPaymentHref(product);
+  if (paymentHref) {
+    return (
+      <a
+        href={paymentHref}
+        target="_blank"
+        rel="noopener noreferrer"
+        onClick={() => trackBooking(product, sourcePage)}
+        className={cn(
+          "inline-flex w-fit items-center justify-center border border-border bg-transparent px-5 py-2.5 font-mono text-[10px] font-bold uppercase tracking-widest text-foreground transition-colors hover:border-foreground",
+          className,
+        )}
+      >
+        Pay
+      </a>
+    );
+  }
   return (
     <button
       type="button"

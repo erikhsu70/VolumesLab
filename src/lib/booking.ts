@@ -18,9 +18,31 @@ function mailto(subject: string): string {
   return `mailto:${bookingEmail()}?subject=${encodeURIComponent(subject)}`;
 }
 
+/**
+ * Enable payment for Skin Scanner in the isolated Hostinger preview only.
+ * Read the destination from the CMS "Momence URL" field, not a hardcoded URL.
+ * Production and all other products retain their existing CTA behavior.
+ */
+export function previewSkinScannerPaymentHref(product: Product): string | null {
+  if (
+    import.meta.env.VITE_PREVIEW !== "true" ||
+    !(product.slug === "skin-scanner" || product.name.trim().toLowerCase() === "skin scanner")
+  ) return null;
+
+  const value = product.bookingUrl?.trim();
+  if (!value) return null;
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:" && !url.username && !url.password ? url.href : null;
+  } catch {
+    return null;
+  }
+}
+
 /** The URL a product's primary CTA opens. */
 export function bookingHref(product: Product): string {
-  return BOOK_BY_EMAIL ? mailto(`Booking: ${product.name}`) : momenceUrl(product);
+  return previewSkinScannerPaymentHref(product) ??
+    (BOOK_BY_EMAIL ? mailto(`Booking: ${product.name}`) : momenceUrl(product));
 }
 
 /** Whether a Book link leaves in a new tab (Momence) or opens the mail app. */
@@ -41,8 +63,8 @@ export function bookServicesHref(): string {
  * Verb shown on the primary CTA. "Book" on every service, memberships and
  * packs included (client, 12/09/2026: "CTA Book en todos, nunca Book Test").
  */
-export function bookingLabel(_product: Product): string {
-  return "Book";
+export function bookingLabel(product: Product): string {
+  return previewSkinScannerPaymentHref(product) ? "Pay" : "Book";
 }
 
 /**
@@ -53,7 +75,7 @@ export function trackBooking(product: Product, sourcePage: string) {
   track("book_cta_click", {
     product: product.slug,
     product_category: product.category,
-    destination: BOOK_BY_EMAIL ? "email" : "momence",
+    destination: previewSkinScannerPaymentHref(product) ? "revolut" : BOOK_BY_EMAIL ? "email" : "momence",
     source_page: sourcePage,
   });
   if (product.slug === "glp-1" || product.slug === "doctor-meeting") {

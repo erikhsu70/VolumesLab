@@ -69,7 +69,7 @@ export function StickyBookBar({
   ctaLabel: string;
   onClick?: () => void;
 }) {
-  const newTab = bookingOpensTab();
+  const newTab = bookingOpensTab() || href.startsWith("https://");
   return (
     <div className="fixed inset-x-0 bottom-0 z-40 flex items-center justify-between gap-4 border-t border-border bg-background/95 px-4 py-3 backdrop-blur-md md:hidden">
       <div className="leading-tight">
