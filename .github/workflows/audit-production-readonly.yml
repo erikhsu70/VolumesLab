@@ -1,0 +1,107 @@
+name: Read-only production URL verification
+on:
+  push:
+    branches:
+      - audit/production-readonly-20261208
+permissions:
+  contents: read
+jobs:
+  public-site-check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: Visit production pages and public CMS endpoints without writes
+        run: |
+          python3 - <<'PY'
+          import json, concurrent.futures, urllib.request, urllib.error, xml.etree.ElementTree as ET
+          from html.parser import HTMLParser
+          from urllib.parse import urlparse
+          BASE = "https://www.volumeslab.com"
+          CMS = "https://cms.volumeslab.com"
+          HEADERS = {"User-Agent": "Mozilla/5.0 (compatible; VolumesLabProductionAudit/1.0; read-only)", "Accept": "text/html,application/json,application/xml;q=0.9,*/*;q=0.8"}
+          def get(url):
+              try:
+                  req=urllib.request.Request(url,headers=HEADERS)
+                  with urllib.request.urlopen(req,timeout=18) as r:
+                      return dict(url=url,status=r.status,final=r.url,ctype=r.headers.get("content-type",""),body=r.read(1500000).decode("utf-8","replace"))
+              except urllib.error.HTTPError as e:
+                  return dict(url=url,status=e.code,final=e.url,ctype=e.headers.get("content-type",""),body=e.read(20000).decode("utf-8","replace"))
+              except Exception as e:
+                  return dict(url=url,status="error",error=str(e)[:250],final="",ctype="",body="")
+          class Extract(HTMLParser):
+              def __init__(self):
+                  super().__init__()
+                  self.open=[]
+                  self.title=""
+                  self.h1=[]
+                  self.h2=[]
+                  self.links=[]
+                  self.buttons=[]
+                  self.meta={}
+              def handle_starttag(self,tag,attrs):
+                  a=dict(attrs)
+                  if tag in ("title","h1","h2","a","button"):
+                      self.open.append(dict(tag=tag,text=[],href=a.get("href","")))
+                  if tag=="meta" and a.get("name") in ("robots","description"):
+                      self.meta[a["name"]]=a.get("content","")
+              def handle_data(self,data):
+                  for x in self.open:
+                      x["text"].append(data)
+              def handle_endtag(self,tag):
+                  for i in range(len(self.open)-1,-1,-1):
+                      if self.open[i]["tag"]!=tag: continue
+                      x=self.open.pop(i)
+                      val=" ".join(" ".join(x["text"]).split())
+                      if tag=="title": self.title=val
+                      elif tag=="h1" and val: self.h1.append(val)
+                      elif tag=="h2" and val: self.h2.append(val)
+                      elif tag=="a" and (val or x["href"]): self.links.append(dict(text=val[:70],href=x["href"][:220]))
+                      elif tag=="button" and val: self.buttons.append(val[:70])
+                      break
+          def summarize(result):
+              base={k:result.get(k) for k in ("url","status","final","ctype")}
+              if result.get("error"): base["error"]=result["error"]
+              if "text/html" in result["ctype"] and result.get("body"):
+                  p=Extract()
+                  try: p.feed(result["body"])
+                  except Exception as e: base["parse_error"]=str(e)
+                  base.update(title=p.title,h1=p.h1[:4],h2=p.h2[:24],buttons=p.buttons[:30],meta=p.meta,
+                              key_links=[x for x in p.links if x["text"] and ("instagram" in x["href"] or "checkout" in x["href"] or "momence" in x["href"] or "health" in x["href"] or "waitlist" in x["href"] or x["text"].lower() in ("faq","blog","contact","legal & privacy","volumes lab","book health check","more info","pay","available soon"))][:40],
+                              link_count=len(p.links),bytes=len(result["body"]))
+                  base["contains_available_soon"]="Available soon" in result["body"]
+                  base["contains_pay"]=">Pay<" in result["body"] or ">Pay</" in result["body"]
+              elif "json" in result["ctype"] and result.get("body"):
+                  try: base["json"]=json.loads(result["body"])
+                  except: base["snippet"]=result["body"][:250]
+              return base
+          print("AUDIT_BEGIN "+json.dumps(dict(time_utc=__import__("datetime").datetime.now(__import__("datetime").timezone.utc).isoformat(),base=BASE)),flush=True)
+          routes=["/","/health-check","/waitlist","/360test","/faq","/blog","/contact","/about","/about/lab","/about/location","/about/team","/legal","/skin-scanner","/tests","/assessments","/book","/cart","/api/waitlist-health","/robots.txt"]
+          sm=get(BASE+"/sitemap.xml")
+          try:
+              xml=ET.fromstring(sm["body"])
+              locs=[el.text for el in xml.iter() if el.tag.endswith("loc") and el.text]
+              site_urls=[u for u in locs if urlparse(u).netloc in ("www.volumeslab.com","volumeslab.com")]
+              print("SITEMAP "+json.dumps(dict(status=sm["status"],count=len(site_urls),urls=site_urls[:100])),flush=True)
+              for url in site_urls[:65]:
+                  path=urlparse(url).path
+                  if path not in routes: routes.append(path)
+          except Exception as e:
+              print("SITEMAP "+json.dumps(dict(status=sm["status"],error=str(e)[:200],body=sm["body"][:100])),flush=True)
+          urls=list(dict.fromkeys([BASE+p for p in routes]))
+          with concurrent.futures.ThreadPoolExecutor(max_workers=8) as pool:
+              results=list(pool.map(get,urls))
+          for result in results:
+              print("PAGE "+json.dumps(summarize(result),ensure_ascii=False),flush=True)
+          cats=["tests","assessments","medical","training","memberships"]
+          with concurrent.futures.ThreadPoolExecutor(max_workers=5) as pool:
+              cms_data=list(pool.map(get,[CMS+"/api/"+cat+"?limit=100&depth=0" for cat in cats]))
+          for cat,r in zip(cats,cms_data):
+              summary=dict(collection=cat,status=r["status"],ctype=r["ctype"])
+              try:
+                  data=json.loads(r["body"])
+                  summary["totalDocs"]=data.get("totalDocs")
+                  summary["docs"]=[dict(name=p.get("name"),slug=p.get("slug"),live=p.get("live"),section=p.get("section"),price=p.get("price"),paymentURL=bool(p.get("momenceUrl"))) for p in data.get("docs",[])][:100]
+              except Exception as e: summary["error"]=str(e)[:120]
+              print("CMS "+json.dumps(summary,ensure_ascii=False),flush=True)
+          print("AUDIT_END",flush=True)
+          PY
