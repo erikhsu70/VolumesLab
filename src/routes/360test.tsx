@@ -10,6 +10,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { SiteChrome } from "@/components/site/SiteChrome";
 import { canonical } from "@/lib/seo";
+import { LINKS } from "@/lib/momence";
 
 export const Route = createFileRoute("/360test")({
   component: BookingTestPage,
@@ -81,6 +82,10 @@ function formatHour(hour: number): string {
 function BookingTestPage() {
   const [weekOffset, setWeekOffset] = useState(firstBookableWeek);
   const [selected, setSelected] = useState<Slot | null>(null);
+  // Payment destination for the 360 health check, edited in the CMS
+  // (assessments → health-check → momenceUrl). Read at render time so the CMS
+  // content applied by the root loader is in place. Empty only if the CMS is down.
+  const PAYMENT_URL = LINKS["health-check"] ?? "";
   const days = useMemo(() => bookableDays(weekOffset), [weekOffset]);
   const now = new Date();
 
@@ -163,15 +168,26 @@ function BookingTestPage() {
                 No slot selected
               </p>
             )}
-            <button
-              type="button"
-              disabled
-              className="w-full border border-border bg-foreground px-6 py-3 font-mono text-xs uppercase tracking-widest text-background opacity-40"
+            <a
+              href={selected && PAYMENT_URL ? PAYMENT_URL : undefined}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-disabled={!selected || !PAYMENT_URL}
+              onClick={(event) => {
+                if (!selected || !PAYMENT_URL) event.preventDefault();
+              }}
+              className={`block w-full border border-border bg-foreground px-6 py-3 font-mono text-xs uppercase tracking-widest text-background ${
+                selected && PAYMENT_URL
+                  ? "hover:opacity-90"
+                  : "pointer-events-none opacity-40"
+              }`}
             >
               Continue to secure payment
-            </button>
+            </a>
             <p className="text-xs text-muted-foreground">
-              Preview. Secure payment with Revolut connects next.
+              {selected
+                ? "Opens Revolut's secure checkout in a new tab."
+                : "Pick a slot to continue to payment."}
             </p>
           </div>
         </div>
